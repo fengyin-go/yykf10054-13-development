@@ -15,6 +15,11 @@
       </div>
     </header>
 
+    <p v-if="linkageHint" class="linkage-hint" data-testid="linkage-entry-hint">
+      撤回误结研判后的维修签收分流、工具领用撤销与撤回复核回执，已集中到
+      <RouterLink class="linkage-entry" to="/linkage">撤回复核联动工作台 →</RouterLink>
+    </p>
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -107,6 +112,9 @@ import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
+const linkageHint = computed(() =>
+  ['review', 'repair_log', 'tool_issue', 'withdrawal_receipt'].includes(props.moduleKey),
+)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
@@ -192,3 +200,24 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+.linkage-hint {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: #eef6f1;
+  border: 1px solid #b9d4c6;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #163e32;
+}
+.linkage-entry {
+  color: #175849;
+  font-weight: 700;
+  text-decoration: none;
+  margin-left: 4px;
+}
+.linkage-entry:hover {
+  text-decoration: underline;
+}
+</style>

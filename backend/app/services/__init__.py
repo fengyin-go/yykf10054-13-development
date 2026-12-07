@@ -8,6 +8,8 @@ from app.services.model import ModelService
 from app.services.prediction import PredictionService
 from app.services.review import ReviewService
 from app.services.repair_log import RepairLogService
+from app.services.tool_issue import ToolIssueService
+from app.services.withdrawal_receipt import WithdrawalReceiptService
 from app.services.sensor import SensorService
 from app.services.trend import TrendService
 from app.services.vibration import VibrationService
@@ -30,6 +32,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "prediction": PredictionService(),
     "review": ReviewService(),
     "repair_log": RepairLogService(),
+    "tool_issue": ToolIssueService(),
+    "withdrawal_receipt": WithdrawalReceiptService(),
     "sensor": SensorService(),
     "trend": TrendService(),
     "vibration": VibrationService(),

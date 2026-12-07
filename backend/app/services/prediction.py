@@ -10,6 +10,7 @@ class PredictionService(BaseModuleService):
     OPERATION_TERM = "预测确认"
     ACTION_HOLD = None
     LIST_FIELDS = ["预测编号", "设备编号", "预测故障", "置信度值", "负责人", "附注"]
+    EXTRA_FIELDS = ["模型版本", "预测时间", "证据", "联动场景"]
     REQUIRED_FIELDS = ["预测编号", "设备编号", "预测故障"]
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"预测确认": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}

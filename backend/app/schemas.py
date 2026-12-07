@@ -29,3 +29,24 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class LinkageActionPayload(BaseModel):
+    operator: str | None = None
+    reason: str | None = None
+    remark: str | None = None
+
+
+class ReceiptCompletePayload(BaseModel):
+    reviewer: str | None = None
+    conclusion: str | None = None
+    opinion: str | None = None
+
+
+class ToolIssueCreatePayload(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)
+    operator: str | None = None
+
+
+class ReviewRoundPayload(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)

@@ -8,6 +8,16 @@ from pathlib import Path
 import sqlite3
 
 from app.seed import SEED_ROWS
+from app.scenario_seed import SCENARIO_ROWS
+
+
+# 基础示例数据与撤回复核联动剧情合并：新库一次性写入，旧库由 _ensure_extra_rows 补齐。
+SEED_ROWS = {
+    name: [*rows, *SCENARIO_ROWS.get(name, [])]
+    for name, rows in SEED_ROWS.items()
+}
+for _name, _rows in SCENARIO_ROWS.items():
+    SEED_ROWS.setdefault(_name, _rows)
 
 
 class Store:
@@ -26,22 +36,60 @@ class Store:
                     for name, rows in SEED_ROWS.items()
                 ],
             )
+        self._ensure_extra_rows()
+
+    def _ensure_extra_rows(self):
+        """旧版本数据库里已有模块记录时，按 id 补齐联动剧情行（幂等）。"""
+        with closing(self.connect()) as db, db:
+            for name, extra_rows in SCENARIO_ROWS.items():
+                row = db.execute(
+                    "SELECT records FROM modules WHERE name=?", (name,)
+                ).fetchone()
+                if row is None:
+                    db.execute(
+                        "INSERT INTO modules (name, records) VALUES (?,?)",
+                        (name, json.dumps(extra_rows, ensure_ascii=False)),
+                    )
+                    continue
+                records = json.loads(row[0])
+                existing_ids = {r.get("id") for r in records}
+                appended = False
+                for extra in extra_rows:
+                    if extra.get("id") not in existing_ids:
+                        records.append(extra)
+                        appended = True
+                if appended:
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(records, ensure_ascii=False), name),
+                    )
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=10)
 
     @contextmanager
     def edit(self, module):
+        with self.edit_modules([module]):
+            yield
+
+    @contextmanager
+    def edit_modules(self, modules):
+        """同一事务内加载并写回多个模块的记录，供跨模块联动编排使用。
+
+        活动事务期间 ``rows`` 直接返回各模块在事务内的记录列表，
+        联动逻辑对多个模块的修改会在提交时一次性落盘。
+        """
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            bundles = {name: self.read(db, name) for name in modules}
+            token = self.active.set((db, bundles))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                yield bundles
+                for name, records in bundles.items():
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(records, ensure_ascii=False), name),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +106,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, bundles = active
+            if module in bundles:
+                return bundles[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 
